@@ -1,0 +1,2 @@
+1. Bit rate streaming for the audio stream for example for a bitrate of 192K means 192kb data is required to represent 1 sec of audio.
+2. Similarly for the video bit rate it implies same how much data is required to play 1 sec of video.
