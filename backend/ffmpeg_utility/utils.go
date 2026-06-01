@@ -88,13 +88,17 @@ func (ffmpegUtility FfmpegUtility) getVideoQuality(parentCtx context.Context, fi
 func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, filePath string) error {
 	_, err := os.Stat(filePath)
 
+	// Checking if the filePath is valid or not.
 	if os.IsNotExist(err) {
 		log.Printf("File %s doesn't exist.", filePath)
 		return err
 	}
+	
 	// creating the transcoded folder path if it does not exist
+	// transcoded folder is for the folder where we have the downloaded video and we want to create the 
+	// transcoded video inside the same folder.
 	os.MkdirAll(transcoded_folder, 0755)
-	log.Println("here is the transcoded folder path: ", transcoded_folder)
+
 	// getting the file name
 	fileName := filepath.Base(filePath)
 	file_extension := filepath.Ext(fileName)
@@ -115,7 +119,11 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 		log.Println(err)
 		return err
 	}
+
+	// executing the command and waiting for it to finish
 	cmd.Start()
+
+	// checking for the errors in the transcoding process
 	err = cmd.Wait()
 	return err
 }
