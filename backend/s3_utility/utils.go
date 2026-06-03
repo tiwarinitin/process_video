@@ -11,20 +11,58 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
+
+var AwsBucketClient *BucketClient
+var bucketName string
+
+// Here the initialisation is done for the single s3 bucket since we will initialize it in the begining of application  only.
+func InitS3Client(access_key string, secret_key string, bucket_name string, ctx context.Context) error {
+
+	// aws sdk configuration with static credentials provider
+	// sdkConfig, err := config.LoadDefaultConfig(
+	// 	ctx,
+	// 	config.WithCredentialsProvider(
+	// 		credentials.NewStaticCredentialsProvider(
+	// 			access_key,
+	// 			secret_key,
+	// 			"",
+	// 		),
+	// 	),
+	// )
+	sdkConfig, err := config.LoadDefaultConfig(ctx)
+
+	if err != nil {
+		return err
+	}
+
+	// aws bucket client initialisation
+	s3Client := s3.NewFromConfig(sdkConfig)
+
+	// presign client initialisation
+	preSignClient := s3.NewPresignClient(s3Client)
+
+	s3_client := BucketClient{
+		S3Client:      s3Client,
+		PresignClient: preSignClient,
+	}
+
+	AwsBucketClient = &s3_client
+
+	//Initialising the bucket name
+	bucketName = bucket_name
+	return nil
+}
 
 type BucketClient struct {
 	S3Client      *s3.Client
 	PresignClient *s3.PresignClient
 }
 
-type Presigner struct {
-	PresignClient *s3.PresignClient
-}
-
-func (bucketClient BucketClient) DownloadFile(parentCtx context.Context, bucketName string, objectKey string, fileName string) error {
+func (bucketClient *BucketClient) DownloadFile(parentCtx context.Context, objectKey string, fileName string) error {
 	ctx, cancel := context.WithTimeout(parentCtx, time.Second*60)
 
 	defer cancel()
@@ -73,7 +111,7 @@ func (bucketClient BucketClient) DownloadFile(parentCtx context.Context, bucketN
 	return err
 }
 
-func (bucketClient BucketClient) ListBucketFiles(parentCtx context.Context, bucketName string) ([]types.Object, error) {
+func (bucketClient *BucketClient) ListBucketFiles(parentCtx context.Context) ([]types.Object, error) {
 	ctx, cancel := context.WithTimeout(parentCtx, 20*time.Second)
 	defer cancel()
 
@@ -102,7 +140,7 @@ func (bucketClient BucketClient) ListBucketFiles(parentCtx context.Context, buck
 	return objects, err
 }
 
-func (bucketClient BucketClient) GenerateUploadPreSignedUrl(parentCtx context.Context, bucketName string, objectKey string, lifetimeSecs int64) (*v4.PresignedHTTPRequest, error) {
+func (bucketClient *BucketClient) GenerateUploadPreSignedUrl(parentCtx context.Context, objectKey string, lifetimeSecs int64) (*v4.PresignedHTTPRequest, error) {
 	request, err := bucketClient.PresignClient.PresignPutObject(parentCtx, &s3.PutObjectInput{
 		Bucket: aws.String(bucketName),
 		Key:    aws.String(objectKey),

@@ -21,3 +21,5 @@ services:
       - "8085:80"                
     volumes:
       - ./pgadmin-data/:/var/lib/pgadmin
+
+  

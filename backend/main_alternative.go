@@ -1,18 +1,12 @@
 package main
 
 import (
-	"context"
 	"log"
-	"os"
 
-	"github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/joho/godotenv"
-	"upload_s3.com/ffmpeg_utility"
-	"upload_s3.com/s3_utility"
 )
 
-var region, s3Endpoint, s3AccessKey, s3SecretKey, s3BucketName, downloadFolder string
+// var region, s3Endpoint, s3AccessKey, s3SecretKey, s3BucketName, downloadFolder string
 
 func main_alternative() {
 	log.Println("Here is the program...")
@@ -22,29 +16,29 @@ func main_alternative() {
 		log.Fatal("Error loading .env file")
 	}
 
-	region = os.Getenv("BUCKET_REGION")
-	s3Endpoint = os.Getenv("S3_ENDPOINT")
-	s3AccessKey = os.Getenv("SECRET_ACCESS_KEY")
-	s3SecretKey = os.Getenv("ACCESS_KEY_id")
-	s3BucketName = os.Getenv("S3_BUCKET")
-	downloadFolder = os.Getenv("DOWNLOAD_LOCAL_PATH")
+	// region = os.Getenv("BUCKET_REGION")
+	// s3Endpoint = os.Getenv("S3_ENDPOINT")
+	// s3AccessKey = os.Getenv("SECRET_ACCESS_KEY")
+	// s3SecretKey = os.Getenv("ACCESS_KEY_id")
+	// s3BucketName = os.Getenv("S3_BUCKET")
+	// downloadFolder = os.Getenv("DOWNLOAD_LOCAL_PATH")
 
 	// aws bucket client initialisation code...
-	ctx := context.Background()
-	sdkConfig, err := config.LoadDefaultConfig(ctx)
-	s3Client := s3.NewFromConfig(sdkConfig)
-	preSignClient := s3.NewPresignClient(s3Client)
-	s3_client := s3_utility.BucketClient{S3Client: s3Client, PresignClient: preSignClient}
-	file_path := `C:\Users\VINAY JOSHI\Desktop\test_ffmpeg\sample_1.mp4`
-	s3_client.DownloadFile(ctx, s3BucketName, "sample_1.mp4", file_path)
+	// ctx := context.Background()
+	// sdkConfig, err := config.LoadDefaultConfig(ctx)
+	// s3Client := s3.NewFromConfig(sdkConfig)
+	// preSignClient := s3.NewPresignClient(s3Client)
+	// s3_client := s3_utility.BucketClient{S3Client: s3Client, PresignClient: preSignClient}
+	// file_path := `C:\Users\VINAY JOSHI\Desktop\test_ffmpeg\sample_1.mp4`
+	// s3_client.DownloadFile(ctx, s3BucketName, "sample_1.mp4", file_path)
 
 	// url, _ := s3_client.GenerateUploadPreSignedUrl(ctx, s3BucketName, "sample_video.mp4", 900)
 
-	err = ffmpeg_utility.FfmpegUtility{}.TranscodeVideo(ctx, file_path)
+	// err = ffmpeg_utility.FfmpegUtility{}.TranscodeVideo(ctx, file_path)
 
-	if err != nil {
-		log.Printf("Error transcoding video: %v\n", err)
-	}
+	// if err != nil {
+	// log.Printf("Error transcoding video: %v\n", err)
+	// }
 }
 
 // {
