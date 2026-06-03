@@ -5,7 +5,11 @@ import (
 	"log"
 	"os"
 
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	"upload_s3.com/internal/api/handlers"
+	"upload_s3.com/internal/api/routes"
 	"upload_s3.com/internal/db"
 	"upload_s3.com/internal/services"
 	"upload_s3.com/s3_utility"
@@ -39,6 +43,7 @@ func main() {
 		log.Fatalf("Error connecting to database: %v\n", err)
 		panic(err)
 	}
+
 	defer conn.Close()
 
 	// s3 bucket and presigned client initialisation code...
@@ -47,17 +52,31 @@ func main() {
 		log.Fatalf("Error initializing S3 client: %v\n", err)
 		panic(err)
 	}
+
+	router := gin.Default()
+
+	// CORS Middleware
+	config := cors.DefaultConfig()
+	config.AllowOrigins = []string{"http://*"}
+	config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+	config.AllowHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization"}
+	config.AllowCredentials = true
+
+	// Allowing router to use the cors middleware.
+	router.Use(cors.New(config))
+
+	// api in the path for all the routes
+	api_routes := router.Group("/api")
+
+	// initialising the services
 	upload_service := services.NewUploadService(conn)
 
-	func() {
+	// initialising the handlers
+	video_upload_handler := handlers.NewUploadVideoHandler(upload_service)
 
-		obj, err := upload_service.InsertVideoMetadata("third_coded_video_upload", "Third Sample Video", 1024, "mp4", false, false, "", ctx)
+	// setting up the routes.
+	routes.SetUpUploadVideoRoutes(api_routes, video_upload_handler)
 
-		if err != nil {
-			log.Printf("Error inserting video metadata: %v\n", err)
-		}
-
-		log.Println(obj.UploadURL)
-	}()
-
+	// running the app
+	router.Run()
 }

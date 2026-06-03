@@ -35,8 +35,8 @@ type VideoMetadata struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-func (vmd *VideoMetadata) Insert(video_object VideoMetadata) (int64, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+func (vmd *VideoMetadata) Insert(video_object VideoMetadata, input_ctx context.Context) (int64, error) {
+	ctx, cancel := context.WithTimeout(input_ctx, dbTimeout)
 
 	defer cancel()
 
@@ -63,4 +63,17 @@ func (vmd *VideoMetadata) Insert(video_object VideoMetadata) (int64, error) {
 		return 0, err
 	}
 	return newID, nil
+}
+
+func MarkVideoAsUploaded(video_id string, input_ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(input_ctx, dbTimeout)
+	defer cancel()
+
+	stmnt := `UPDATE video_metadata SET is_uploaded = true, updated_at = NOW() WHERE id = $1;`
+	_, err := db.ExecContext(ctx, stmnt, video_id)
+
+	if err != nil {
+		return err
+	}
+	return nil
 }

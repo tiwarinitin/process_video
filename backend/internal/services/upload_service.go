@@ -47,7 +47,7 @@ func (us *UploadService) InsertVideoMetadata(
 		UploadURL:   url.URL,
 	}
 
-	video_md_id, err := us.Models.VideoMetadata.Insert(video_md_object)
+	video_md_id, err := us.Models.VideoMetadata.Insert(video_md_object, ctx)
 
 	if err != nil {
 		return nil, err
@@ -55,4 +55,8 @@ func (us *UploadService) InsertVideoMetadata(
 
 	video_md_object.ID = video_md_id
 	return &video_md_object, nil
+}
+
+func (us *UploadService) MarkVideoAsUploaded(video_id string, ctx context.Context) error {
+	return data.MarkVideoAsUploaded(video_id, ctx)
 }
