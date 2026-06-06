@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
@@ -22,25 +23,38 @@ var bucketName string
 // Here the initialisation is done for the single s3 bucket since we will initialize it in the begining of application  only.
 func InitS3Client(access_key string, secret_key string, bucket_name string, ctx context.Context) error {
 
-	// aws sdk configuration with static credentials provider
-	// sdkConfig, err := config.LoadDefaultConfig(
-	// 	ctx,
-	// 	config.WithCredentialsProvider(
-	// 		credentials.NewStaticCredentialsProvider(
-	// 			access_key,
-	// 			secret_key,
-	// 			"",
-	// 		),
-	// 	),
-	// )
-	sdkConfig, err := config.LoadDefaultConfig(ctx)
+	region := os.Getenv("AWS_REGION")
+	if region == "" {
+		region = "us-east-1"
+	}
+
+	// aws sdk configuration with static credentials provider and region
+	sdkConfig, err := config.LoadDefaultConfig(
+		ctx,
+		config.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(
+				access_key,
+				secret_key,
+				"",
+			),
+		),
+		config.WithRegion(region),
+	)
 
 	if err != nil {
 		return err
 	}
 
-	// aws bucket client initialisation
-	s3Client := s3.NewFromConfig(sdkConfig)
+	customEndpoint := os.Getenv("AWS_ENDPOINT_URL")
+	var s3Client *s3.Client
+	if customEndpoint != "" {
+		s3Client = s3.NewFromConfig(sdkConfig, func(o *s3.Options) {
+			o.BaseEndpoint = aws.String(customEndpoint)
+			o.UsePathStyle = true
+		})
+	} else {
+		s3Client = s3.NewFromConfig(sdkConfig)
+	}
 
 	// presign client initialisation
 	preSignClient := s3.NewPresignClient(s3Client)

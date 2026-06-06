@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"log"
+
 	"github.com/gin-gonic/gin"
 	"upload_s3.com/internal/services"
 )
@@ -34,11 +36,12 @@ func (h *UploadVideoHandler) UploadVideoHandler(c *gin.Context) {
 	data, err := h.service.InsertVideoMetadata(req.FileName, req.FileTitle, req.FileSize, req.FileType, false, false, "", c.Request.Context())
 
 	if err != nil {
+		log.Printf("Error inserting video metadata: %v\n", err)
 		c.JSON(500, gin.H{"error": "Failed to insert video metadata"})
 		return
 	}
 
-	c.JSON(200, gin.H{"data": data})
+	c.PureJSON(200, gin.H{"data": data})
 }
 
 func (h *UploadVideoHandler) VideoUploadedHandler(c *gin.Context) {
