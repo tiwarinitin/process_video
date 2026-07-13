@@ -7,11 +7,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
@@ -33,21 +35,26 @@ func InitS3Client(access_key string, secret_key string, bucket_name string, ctx 
 	// 		),
 	// 	),
 	// )
+
 	sdkConfig, err := config.LoadDefaultConfig(ctx)
 
 	if err != nil {
 		return err
 	}
 
-	// aws bucket client initialisation
+	// aws bucket client initialisation.
 	s3Client := s3.NewFromConfig(sdkConfig)
 
-	// presign client initialisation
+	// presign client initialisation.
 	preSignClient := s3.NewPresignClient(s3Client)
 
+	// Multipart/Concurrent downloader initialization.
+	multiPartDownloader := manager.NewDownloader(s3Client)
+
 	s3_client := BucketClient{
-		S3Client:      s3Client,
-		PresignClient: preSignClient,
+		S3Client:             s3Client,
+		PresignClient:        preSignClient,
+		ConcurrentDownloader: multiPartDownloader,
 	}
 
 	AwsBucketClient = &s3_client
@@ -57,9 +64,25 @@ func InitS3Client(access_key string, secret_key string, bucket_name string, ctx 
 	return nil
 }
 
+// This returns the default folder where we download the s3 object.
+func getMultiPartDownloadFolderName(objectKey string, defaultDownloadFolder string) string {
+
+	//  getting the folder name where we can do multipart download...
+	fileType := filepath.Ext(objectKey)
+	fileName := strings.TrimSuffix(objectKey, fileType)
+
+	if len(defaultDownloadFolder) > 0 {
+		fileName = filepath.Join(defaultDownloadFolder, fileName)
+	}
+	return fileName
+}
+
+// Bucket Client
+
 type BucketClient struct {
-	S3Client      *s3.Client
-	PresignClient *s3.PresignClient
+	S3Client             *s3.Client
+	PresignClient        *s3.PresignClient
+	ConcurrentDownloader *manager.Downloader
 }
 
 func (bucketClient *BucketClient) DownloadFile(parentCtx context.Context, objectKey string, fileName string) error {
@@ -153,4 +176,47 @@ func (bucketClient *BucketClient) GenerateUploadPreSignedUrl(parentCtx context.C
 			bucketName, objectKey, err)
 	}
 	return request, err
+}
+
+// Function for the multi part download...
+func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Context, objectKey string, defaultDownloadFolder string) error {
+
+	// Now creating the folder we need to download the object key
+	downloadFolderName := getMultiPartDownloadFolderName(objectKey, defaultDownloadFolder)
+
+	// creating the file path for the specified location...
+	downloadObjectFullPath := filepath.Join(downloadFolderName, objectKey)
+	_, err := os.Stat(downloadObjectFullPath)
+
+	// removing the pre attempted file download incomplete files...
+	if err == nil {
+		if err := os.RemoveAll(downloadObjectFullPath); err != nil {
+			log.Printf("Could not delete the pre downloaded file...")
+			return err
+		}
+	}
+
+	// Creating default folder and the child folder with the object key name....
+	os.MkdirAll(downloadFolderName, 0755)
+
+	fileHandler, err := os.OpenFile(downloadObjectFullPath, os.O_CREATE|os.O_RDWR, 0644)
+
+	if err != nil {
+		log.Printf("Not able to open the handler for the file :: %v", objectKey)
+		return err
+	}
+
+	defer fileHandler.Close()
+
+	_, err = bucketClient.ConcurrentDownloader.Download(parentCtx, fileHandler, &s3.GetObjectInput{
+		Bucket: aws.String(bucketName),
+		Key:    aws.String(objectKey),
+	})
+
+	if err != nil {
+		log.Printf("Something happenend while trying to download the file from the bucket :: %v", err.Error())
+		return err
+	}
+
+	return nil
 }

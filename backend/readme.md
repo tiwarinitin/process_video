@@ -20,4 +20,8 @@
     
 6.  Create S3 bucket for local testing with "my-bucket" as the bucket name: 
         aws s3 mb s3://my-bucket --endpoint-url=http://localhost:4566
+
+7. List the s3 bucket files for the test bucket: 
+        aws s3 ls s3://my-bucket --endpoint-url=http://localhost:4566
+
     
