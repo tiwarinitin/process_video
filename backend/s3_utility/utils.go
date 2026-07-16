@@ -178,8 +178,39 @@ func (bucketClient *BucketClient) GenerateUploadPreSignedUrl(parentCtx context.C
 	return request, err
 }
 
+// function for uploading the files directly to the bucket
+func (bucketClient *BucketClient) UploadFile(parentCtx context.Context, filePath, objectKey string) error {
+	file, err := os.Open(filePath)
+
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	_, err = bucketClient.S3Client.PutObject(parentCtx,
+		&s3.PutObjectInput{
+			Bucket: aws.String(bucketName),
+			Key:    aws.String(objectKey),
+			Body:   file,
+		})
+
+	if err != nil {
+		log.Printf("Could not upload file %v because of due to :: %v", filePath, objectKey)
+		return err
+	}
+
+	// this code confirms if the object is uploaded and present in the bucket...
+	err = s3.NewObjectExistsWaiter(bucketClient.S3Client).Wait(
+		parentCtx, &s3.HeadObjectInput{Bucket: aws.String(bucketName), Key: aws.String(objectKey)}, time.Minute)
+
+	if err != nil {
+		log.Printf("Failed attempt to wait for object %s to exist.\n", objectKey)
+	}
+	return nil
+}
+
 // Function for the multi part download...
-func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Context, objectKey string, defaultDownloadFolder string) error {
+func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Context, objectKey string, defaultDownloadFolder string) (string, error) {
 
 	// Now creating the folder we need to download the object key
 	downloadFolderName := getMultiPartDownloadFolderName(objectKey, defaultDownloadFolder)
@@ -192,7 +223,7 @@ func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Co
 	if err == nil {
 		if err := os.RemoveAll(downloadObjectFullPath); err != nil {
 			log.Printf("Could not delete the pre downloaded file...")
-			return err
+			return "", err
 		}
 	}
 
@@ -203,7 +234,7 @@ func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Co
 
 	if err != nil {
 		log.Printf("Not able to open the handler for the file :: %v", objectKey)
-		return err
+		return "", err
 	}
 
 	defer fileHandler.Close()
@@ -215,8 +246,8 @@ func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Co
 
 	if err != nil {
 		log.Printf("Something happenend while trying to download the file from the bucket :: %v", err.Error())
-		return err
+		return "", err
 	}
 
-	return nil
+	return downloadObjectFullPath, nil
 }

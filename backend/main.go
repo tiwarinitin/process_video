@@ -21,7 +21,7 @@ func initEnvs() {
 	s3AccessKey = os.Getenv("SECRET_ACCESS_KEY")
 	s3SecretKey = os.Getenv("ACCESS_KEY_id")
 	s3BucketName = os.Getenv("S3_BUCKET")
-	downloadFolder = os.Getenv("DOWNLOAD_LOCAL_PATH")
+	downloadFolder = os.Getenv("TRANSCODED_FOLDER_PATH")
 }
 
 func main() {

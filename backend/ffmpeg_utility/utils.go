@@ -9,19 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/joho/godotenv"
 )
 
-var transcoded_folder string
+var FFmPeg FfmpegUtility
 
 func init() {
-
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file")
-	}
-	transcoded_folder = os.Getenv("TRANSCODED_FOLDER_PATH")
+	FFmPeg = FfmpegUtility{}
 }
 
 type FfmpegUtility struct {
@@ -85,7 +78,7 @@ func (ffmpegUtility FfmpegUtility) getVideoQuality(parentCtx context.Context, fi
 
 // Set the quality of the video stream.
 
-func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, filePath string) error {
+func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, filePath, transcoded_folder string) error {
 	_, err := os.Stat(filePath)
 
 	// Checking if the filePath is valid or not.
@@ -93,9 +86,9 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 		log.Printf("File %s doesn't exist.", filePath)
 		return err
 	}
-	
+
 	// creating the transcoded folder path if it does not exist
-	// transcoded folder is for the folder where we have the downloaded video and we want to create the 
+	// transcoded folder is for the folder where we have the downloaded video and we want to create the
 	// transcoded video inside the same folder.
 	os.MkdirAll(transcoded_folder, 0755)
 
@@ -110,10 +103,19 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 	final_file_path := filepath.Join(folder_path, fileName+".m3u8")
 
 	args_arr := []string{"-i", filePath, "-c:v", "libx264", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+
+	// Below commands can be used for the faster encoding speed howver there are some trade offs.
+	//args_arr := []string{"-i", filePath, "-c:v", "copy", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+
 	ctx, cancel := context.WithTimeout(parentCtx, time.Second*1000)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "ffmpeg", args_arr...)
+
+	// Avoiding the buffer overflow bug by attaching the stderr and stdout of the executing command to the os.stdout and os.stderr
+
+	cmd.Stderr = os.Stderr
+	cmd.Stdout = os.Stdout
 
 	if err != nil {
 		log.Println(err)
