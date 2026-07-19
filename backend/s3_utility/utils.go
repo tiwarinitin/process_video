@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -17,6 +18,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
+
+const defaultConcurrency = 3
+const maxRetry = 3
 
 var AwsBucketClient *BucketClient
 var bucketName string
@@ -78,13 +82,13 @@ func getMultiPartDownloadFolderName(objectKey string, defaultDownloadFolder stri
 }
 
 // Bucket Client
-
 type BucketClient struct {
 	S3Client             *s3.Client
 	PresignClient        *s3.PresignClient
 	ConcurrentDownloader *manager.Downloader
 }
 
+// Non multipart file downloading...
 func (bucketClient *BucketClient) DownloadFile(parentCtx context.Context, objectKey string, fileName string) error {
 	ctx, cancel := context.WithTimeout(parentCtx, time.Second*60)
 
@@ -121,19 +125,17 @@ func (bucketClient *BucketClient) DownloadFile(parentCtx context.Context, object
 	}
 	defer file.Close()
 
-	body, err := io.ReadAll(result.Body)
+	// io.ReadAll() reads all data from the stream object into the memory, can cause memory crash...
+	_, err = io.Copy(file, result.Body)
+
 	if err != nil {
 		log.Printf("Could not read object body from %v. Here's why: %v\n", objectKey, err)
 	}
 
-	_, err = file.Write(body)
-
-	if err != nil {
-		log.Printf("File downloaded successfully: %s", fileName)
-	}
 	return err
 }
 
+// Listing the files in the bucket...
 func (bucketClient *BucketClient) ListBucketFiles(parentCtx context.Context) ([]types.Object, error) {
 	ctx, cancel := context.WithTimeout(parentCtx, 20*time.Second)
 	defer cancel()
@@ -163,6 +165,7 @@ func (bucketClient *BucketClient) ListBucketFiles(parentCtx context.Context) ([]
 	return objects, err
 }
 
+// Generating the signed urls...
 func (bucketClient *BucketClient) GenerateUploadPreSignedUrl(parentCtx context.Context, objectKey string, lifetimeSecs int64) (*v4.PresignedHTTPRequest, error) {
 	request, err := bucketClient.PresignClient.PresignPutObject(parentCtx, &s3.PutObjectInput{
 		Bucket: aws.String(bucketName),
@@ -178,7 +181,7 @@ func (bucketClient *BucketClient) GenerateUploadPreSignedUrl(parentCtx context.C
 	return request, err
 }
 
-// function for uploading the files directly to the bucket
+// function for uploading the files directly to the bucket...
 func (bucketClient *BucketClient) UploadFile(parentCtx context.Context, filePath, objectKey string) error {
 	file, err := os.Open(filePath)
 
@@ -250,4 +253,66 @@ func (bucketClient *BucketClient) DownloadFileWithMultiPart(parentCtx context.Co
 	}
 
 	return downloadObjectFullPath, nil
+}
+
+// Function to upload multiple files to the s3 bucket
+// Implements a workers pool with concurrent worker of 3 to upload the files...
+func (bucketClient *BucketClient) UploadFiles(parentCtx context.Context, filePaths ...string) error {
+	if len(filePaths) == 0 {
+		log.Println("No files to upload...")
+		return nil
+	}
+
+	wg := new(sync.WaitGroup)
+
+	taskChain := make(chan string, min(defaultConcurrency, len(filePaths)))
+	successChain := make(chan bool, len(filePaths))
+
+	// Pushing tasks to the task channel
+	wg.Add(1)
+	go func() {
+		for i := range len(filePaths) {
+			wg.Add(1)
+			taskChain <- filePaths[i]
+		}
+
+		// Closing the task chain is important as it will cause
+		// the loops over task channel to close immediately after the channel is drained out of data...
+		close(taskChain)
+		wg.Done()
+	}()
+
+	// Creating workers for uploading the files
+	for i := 1; i <= min(len(filePaths), defaultConcurrency); i++ {
+		go func(sucChain chan bool) {
+			for fileName := range taskChain {
+				for retry := range maxRetry {
+					err := bucketClient.UploadFile(parentCtx, fileName, filepath.Base(fileName))
+
+					if err != nil {
+						log.Printf("Error :: %v while uploading %v at %v retry attempt\n", err.Error(), fileName, retry+1)
+						if (retry + 1) == maxRetry {
+							log.Println("Video file uploading failed as max retries attempts exhausted for a given file upload....")
+							sucChain <- false
+							wg.Done()
+						}
+					} else {
+						log.Printf("Successfully uploaded the file %v at %v attempt...", fileName, retry+1)
+						sucChain <- true
+						wg.Done()
+						break
+					}
+				}
+			}
+		}(successChain)
+	}
+	wg.Wait()
+
+	close(successChain)
+	for status := range successChain {
+		if status == false {
+			return errors.New("Some Files could not be uploaded succfully...")
+		}
+	}
+	return nil
 }

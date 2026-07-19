@@ -78,13 +78,13 @@ func (ffmpegUtility FfmpegUtility) getVideoQuality(parentCtx context.Context, fi
 
 // Set the quality of the video stream.
 
-func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, filePath, transcoded_folder string) error {
+func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, filePath, transcoded_folder string) ([]string, error) {
 	_, err := os.Stat(filePath)
 
 	// Checking if the filePath is valid or not.
 	if os.IsNotExist(err) {
 		log.Printf("File %s doesn't exist.", filePath)
-		return err
+		return nil, err
 	}
 
 	// creating the transcoded folder path if it does not exist
@@ -93,8 +93,9 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 	os.MkdirAll(transcoded_folder, 0755)
 
 	// getting the file name
-	fileName := filepath.Base(filePath)
-	file_extension := filepath.Ext(fileName)
+	originalFileName := filepath.Base(filePath)
+	fileName := originalFileName
+	file_extension := filepath.Ext(originalFileName)
 	fileName = strings.TrimSuffix(fileName, file_extension)
 
 	//creating directory with that file name inside the transcoded folder
@@ -102,10 +103,10 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 	os.MkdirAll(folder_path, 0755)
 	final_file_path := filepath.Join(folder_path, fileName+".m3u8")
 
-	args_arr := []string{"-i", filePath, "-c:v", "libx264", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+	// args_arr := []string{"-i", filePath, "-c:v", "libx264", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
 
 	// Below commands can be used for the faster encoding speed howver there are some trade offs.
-	//args_arr := []string{"-i", filePath, "-c:v", "copy", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+	args_arr := []string{"-i", filePath, "-c:v", "copy", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
 
 	ctx, cancel := context.WithTimeout(parentCtx, time.Second*1000)
 	defer cancel()
@@ -119,7 +120,7 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 
 	if err != nil {
 		log.Println(err)
-		return err
+		return nil, err
 	}
 
 	// executing the command and waiting for it to finish
@@ -127,5 +128,20 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 
 	// checking for the errors in the transcoding process
 	err = cmd.Wait()
-	return err
+
+	if err != nil {
+		return nil, err
+	}
+
+	// list of the file chunks produced after encoding the original file in the directory...
+	chunkFilePathList := make([]string, 0)
+
+	filesList, err := os.ReadDir(folder_path)
+	for _, file_name := range filesList {
+		if !file_name.IsDir() && file_name.Name() != originalFileName {
+			chunkFilePathList = append(chunkFilePathList, filepath.Join(folder_path, file_name.Name()))
+		}
+	}
+
+	return chunkFilePathList, err
 }

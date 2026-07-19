@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"log"
 
 	"upload_s3.com/internal/data"
 	"upload_s3.com/internal/utils"
@@ -59,14 +60,20 @@ func (us *UploadService) InsertVideoMetadata(
 
 func (us *UploadService) MarkVideoAsUploaded(video_id string, ctx context.Context) error {
 	// s3_utility.AwsBucketClient.DownloadFile(ctx, "video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4", "/home/vishal/Desktop/video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4")
-	// s3_utility.AwsBucketClient.DownloadFileWithMultiPart(ctx, "video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4", "/home/vishal/Desktop")
+	// s3_utility.AwsBucketClient.DownloadFileWithMultiPart(ctx, "my_first_download.mp4", "/home/vishal/Desktop")
 	// t1 := time.Now()
-	// encode_handler := NewEncodeHandlerService()
-	// err := encode_handler.DownloadEncodeAndUpload(ctx, "video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4", "/home/vishal/Desktop")
+	err := s3_utility.AwsBucketClient.UploadFile(ctx, "/home/vishal/Desktop/4k_Thetestdata.mp4", "my_first_download.mp4")
+	if err != nil {
+		log.Println("Succesfully uploaded file...")
+	}
+	encode_handler := NewEncodeHandlerService()
+	err = encode_handler.DownloadEncodeAndUpload(ctx, "my_first_download.mp4", "/home/vishal/Desktop")
 	// t2 := time.Now()
 	// if err != nil {
 	// 	fmt.Println(err)
 	// }
 	// fmt.Println(t2.Sub(t1))
+
+	log.Println(err)
 	return data.MarkVideoAsUploaded(video_id, ctx)
 }
