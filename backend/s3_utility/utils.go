@@ -316,3 +316,33 @@ func (bucketClient *BucketClient) UploadFiles(parentCtx context.Context, filePat
 	}
 	return nil
 }
+
+// Function to stream files directly from the bucket to the api response
+func (bucketClient *BucketClient) GetFileStream(parentCtx context.Context, objectKey string) (*io.ReadCloser, int64, string, error) {
+	resMeta, err := bucketClient.S3Client.HeadObject(
+		parentCtx,
+		&s3.HeadObjectInput{
+			Bucket: aws.String(bucketName),
+			Key:    aws.String(objectKey),
+		})
+
+	if err != nil {
+		log.Println(err)
+		return nil, 0, "", err
+	}
+
+	result, err := bucketClient.S3Client.GetObject(
+		parentCtx,
+		&s3.GetObjectInput{
+			Bucket: aws.String(bucketName),
+			Key:    aws.String(objectKey),
+		},
+	)
+
+	if err != nil {
+		log.Println(err)
+		return nil, 0, "", err
+	}
+
+	return &result.Body, *resMeta.ContentLength, *resMeta.ContentType, nil
+}

@@ -3,11 +3,18 @@ package services
 import (
 	"context"
 	"database/sql"
+	"io"
 
 	"upload_s3.com/internal/data"
 	"upload_s3.com/internal/utils"
 	"upload_s3.com/s3_utility"
 )
+
+type FileStreamOutput struct {
+	Body          io.ReadCloser
+	ContentLength int64
+	ContentType   string
+}
 
 type UploadService struct {
 	Models *data.Models
@@ -55,6 +62,20 @@ func (us *UploadService) InsertVideoMetadata(
 
 	video_md_object.ID = video_md_id
 	return &video_md_object, nil
+}
+
+func (us *UploadService) GetInBucketVideoFiles(objectKey string, ctx context.Context) (*FileStreamOutput, error) {
+	stream, content_lenght, content_type, err := s3_utility.AwsBucketClient.GetFileStream(ctx, objectKey)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &FileStreamOutput{
+		Body:          *stream,
+		ContentLength: content_lenght,
+		ContentType:   content_type,
+	}, nil
 }
 
 func (us *UploadService) MarkVideoAsUploaded(video_id string, ctx context.Context) error {

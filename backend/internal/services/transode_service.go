@@ -61,6 +61,7 @@ func (encodeHandler *EncodeHandlerService) DownloadEncodeAndUpload(ctx context.C
 	return nil
 }
 
+// Function polls the video to be transcoded...
 func (encodeHandler *EncodeHandlerService) PollDb(ctx context.Context) (int64, string, int, error) {
 
 	id, objectKey, retry_attempt, err := encodeHandler.Models.VideoMetadata.PollNonEncodedVideo(ctx)
@@ -70,6 +71,7 @@ func (encodeHandler *EncodeHandlerService) PollDb(ctx context.Context) (int64, s
 	return id, objectKey, retry_attempt, nil
 }
 
+// Updates transcoding status in the db...
 func (encodeHandler *EncodeHandlerService) UpdateTranscodingStatus(ctx context.Context, status bool, id int64, retry_attempt int) error {
 	return encodeHandler.Models.VideoMetadata.UpdatingTranscodeStatus(ctx, status, id, retry_attempt)
 }

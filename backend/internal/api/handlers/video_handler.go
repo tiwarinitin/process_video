@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"log"
+	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"upload_s3.com/internal/services"
@@ -53,4 +55,39 @@ func (h *UploadVideoHandler) VideoUploadedHandler(c *gin.Context) {
 	}
 
 	c.JSON(200, gin.H{"message": "Video marked as uploaded successfully"})
+}
+
+func (h *UploadVideoHandler) VideoStreamHandler(c *gin.Context) {
+	file_name := c.Param("file_name")
+
+	var content_type string
+	var content_length int64 = -1
+
+	if strings.HasSuffix(file_name, ".m3u8") {
+		content_type = "application/x-mpegURL"
+	} else if strings.HasSuffix(file_name, ".ts") {
+		content_type = "video/MP2T"
+	}
+
+	stream_obj, err := h.service.GetInBucketVideoFiles(file_name, c.Request.Context())
+
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Failed to fetch the file..."})
+		return
+	}
+
+	// we need to close the network socket connection which is provided by os
+	// we do this after the handler function...
+	defer stream_obj.Body.Close()
+
+	content_length = (*stream_obj).ContentLength
+
+	extraHeaders := map[string]string{}
+	c.DataFromReader(
+		http.StatusOK,
+		content_length,
+		content_type,
+		(*stream_obj).Body, // Passes the io.Reader stream from S3 directly
+		extraHeaders,
+	)
 }
