@@ -1,0 +1,2 @@
+ALTER TABLE VIDEO_METADATA 
+DROP COLUMN transcode_retry;

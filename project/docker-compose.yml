@@ -20,6 +20,7 @@ services:
     ports:
       - "8085:80"                
     volumes:
-      - ./pgadmin-data/:/var/lib/pgadmin
-
+      - pgadmin-data:/var/lib/pgadmin
+volumes:
+  pgadmin-data:
   

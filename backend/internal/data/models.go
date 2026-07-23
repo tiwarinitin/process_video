@@ -21,6 +21,12 @@ func New(dbPool *sql.DB) *Models {
 	}
 }
 
+func NewModel() Models {
+	return Models{
+		VideoMetadata: &VideoMetadata{},
+	}
+}
+
 type VideoMetadata struct {
 	ID          int64     `json:"id"`
 	FileName    string    `json:"file_name"`
@@ -63,6 +69,47 @@ func (vmd *VideoMetadata) Insert(video_object VideoMetadata, input_ctx context.C
 		return 0, err
 	}
 	return newID, nil
+}
+
+func (vmd *VideoMetadata) PollNonEncodedVideo(input_ctx context.Context) (int64, string, int, error) {
+	ctx, cancel := context.WithTimeout(input_ctx, dbTimeout)
+	defer cancel()
+	stmnt := `SELECT id, object_key, transcode_retry from video_metadata WHERE is_uploaded = True AND is_processed = False AND transcode_retry < 3 order by CREATED_AT LIMIT 1;`
+
+	row := db.QueryRowContext(
+		ctx,
+		stmnt,
+	)
+
+	var id int64
+	var objectKey string
+	var retry int
+
+	err := row.Scan(&id, &objectKey, &retry)
+
+	if err != nil {
+		return 0, "", 0, err
+	}
+
+	return id, objectKey, retry, nil
+}
+
+func (vmd *VideoMetadata) UpdatingTranscodeStatus(ctx context.Context, status bool, video_id int64, retry_attempt int) error {
+	// This query works fine with single worker instance of the transcode service.
+	// If there are multiple servers in that case there might be race condition
+	// And multiple servers might actually process a single video.
+	// Better solution that can of thought of to put messaging queues
+	// And let the task be pulled and pushed from the messaging queue.
+
+	stmnt := `UPDATE video_metadata set is_processed = $2, transcode_retry = $3, updated_at = NOW() WHERE id = $1;`
+
+	_, err := db.ExecContext(ctx, stmnt, video_id, status, retry_attempt)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func MarkVideoAsUploaded(video_id string, input_ctx context.Context) error {

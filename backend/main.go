@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"flag"
 	"log"
 	"os"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -16,6 +19,7 @@ import (
 )
 
 var s3AccessKey, s3SecretKey, s3BucketName, downloadFolder string
+var api *bool = flag.Bool("api", true, `Default Api Server: true,Transcoding Server: false`)
 
 func initEnvs() {
 	s3AccessKey = os.Getenv("SECRET_ACCESS_KEY")
@@ -24,11 +28,9 @@ func initEnvs() {
 	downloadFolder = os.Getenv("TRANSCODED_FOLDER_PATH")
 }
 
-func main() {
-
+func onStartUp() (context.Context, *sql.DB) {
 	err := godotenv.Load()
 	dsn := os.Getenv("DSN")
-	ctx := context.Background()
 
 	if err != nil {
 		log.Fatal("Error loading .env file")
@@ -41,18 +43,23 @@ func main() {
 	conn, err := db.InitDB(dsn)
 	if err != nil {
 		log.Fatalf("Error connecting to database: %v\n", err)
-		panic(err)
 	}
 
-	defer conn.Close()
-
+	ctx := context.Background()
 	// s3 bucket and presigned client initialisation code...
 	err = s3_utility.InitS3Client(s3AccessKey, s3SecretKey, s3BucketName, ctx)
 	if err != nil {
 		log.Fatalf("Error initializing S3 client: %v\n", err)
 		panic(err)
 	}
+	return ctx, conn
+}
 
+func mainApiServer() {
+
+	_, conn := onStartUp()
+	// closing connection after main api server function
+	defer conn.Close()
 	router := gin.Default()
 
 	// CORS Middleware
@@ -79,4 +86,46 @@ func main() {
 
 	// running the app
 	router.Run()
+}
+
+func transcodeService() {
+	_, conn := onStartUp()
+	defer conn.Close()
+
+	log.Println("Started the encoding server...")
+	encodeHandler := services.NewEncodeHandlerService(conn)
+	ctx := context.Background()
+
+	for {
+		id, objectKey, retried, err := encodeHandler.PollDb(ctx)
+
+		if err != nil {
+			log.Printf("%v is polling the db for object key\n", err)
+			time.Sleep(time.Duration(time.Second * 20))
+		} else {
+			err := encodeHandler.DownloadEncodeAndUpload(ctx, objectKey, downloadFolder)
+
+			if err != nil {
+				log.Printf("%v occured while trying to download, encode and upload video file for object key :: %v\n", err, objectKey)
+				time.Sleep(time.Duration(time.Second * 40))
+				err = encodeHandler.UpdateTranscodingStatus(ctx, false, id, retried+1)
+			} else {
+				err = encodeHandler.UpdateTranscodingStatus(ctx, true, id, retried+1)
+			}
+			if err != nil {
+				log.Printf("%v error occured while updating the transcoding status for video id %v", err, id)
+			}
+		}
+	}
+}
+
+func main() {
+	flag.Parse()
+
+	if *api {
+		mainApiServer()
+	} else {
+		// go run main.go -api=false
+		transcodeService()
+	}
 }

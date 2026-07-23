@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"log"
+
 	"github.com/gin-gonic/gin"
 	"upload_s3.com/internal/services"
 )
@@ -46,6 +48,7 @@ func (h *UploadVideoHandler) VideoUploadedHandler(c *gin.Context) {
 
 	if err != nil {
 		c.JSON(500, gin.H{"error": "Failed to mark video as uploaded"})
+		log.Println(err)
 		return
 	}
 
