@@ -1,2 +1,7 @@
+# Backend Dependencies...
 project/db-data
 project/pgadmin-data
+
+
+# Frontend Dependencies...
+node_modules/

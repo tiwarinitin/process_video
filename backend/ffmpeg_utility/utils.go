@@ -103,10 +103,25 @@ func (ffmpegUtility FfmpegUtility) TranscodeVideo(parentCtx context.Context, fil
 	os.MkdirAll(folder_path, 0755)
 	final_file_path := filepath.Join(folder_path, fileName+".m3u8")
 
-	// args_arr := []string{"-i", filePath, "-c:v", "libx264", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+	// args_arr := []string{"-i", filePath, "-c:v", "libx264", "-c:a", "aac", "-hls_time", "30", "-hls_list_size", "0", "-f", "hls", final_file_path}
 
-	// Below commands can be used for the faster encoding speed howver there are some trade offs.
-	args_arr := []string{"-i", filePath, "-c:v", "copy", "-c:a", "aac", "-hls_time", "10", "-hls_list_size", "0", "-f", "hls", final_file_path}
+	// this is a generic version which ignores the subtitles from the video
+	args_arr := []string{
+		"-i", filePath,
+		"-map", "0:v:0",
+		"-map", "0:a:0?",
+		"-c:v", "libx264",
+		"-preset", "faster",
+		"-c:a", "aac",
+		"-ac", "2",
+		"-b:a", "160k",
+		"-sn",
+		"-hls_segment_type", "fmp4",
+		"-hls_time", "30",
+		"-hls_list_size", "0",
+		"-f", "hls",
+		final_file_path,
+	}
 
 	ctx, cancel := context.WithTimeout(parentCtx, time.Second*1000)
 	defer cancel()

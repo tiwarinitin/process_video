@@ -66,8 +66,10 @@ func (h *UploadVideoHandler) VideoStreamHandler(c *gin.Context) {
 
 	if strings.HasSuffix(file_name, ".m3u8") {
 		content_type = "application/x-mpegURL"
-	} else if strings.HasSuffix(file_name, ".ts") {
-		content_type = "video/MP2T"
+	} else if strings.HasSuffix(file_name, ".m4s") {
+		content_type = "video/iso.segment"
+	} else if strings.HasSuffix(file_name, ".mp4") {
+		content_type = "video/mp4"
 	}
 
 	stream_obj, err := h.service.GetInBucketVideoFiles(file_name, c.Request.Context())
