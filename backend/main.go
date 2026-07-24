@@ -64,7 +64,7 @@ func mainApiServer() {
 
 	// CORS Middleware
 	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{"http://*"}
+	config.AllowOrigins = []string{"http://*", "*"}
 	config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 	config.AllowHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization"}
 	config.AllowCredentials = true
