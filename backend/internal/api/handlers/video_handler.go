@@ -3,6 +3,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -90,4 +91,45 @@ func (h *UploadVideoHandler) VideoStreamHandler(c *gin.Context) {
 		(*stream_obj).Body, // Passes the io.Reader stream from S3 directly
 		extraHeaders,
 	)
+}
+
+func (h *UploadVideoHandler) ListVideoFiles(c *gin.Context) {
+	var offset, limit int
+	var err error
+
+	offset_string := c.Query("offset")
+	limit_string := c.Query("limit")
+
+	// fetching offset
+	if offset_string == "" {
+		offset = 10
+	} else {
+		offset, err = strconv.Atoi(offset_string)
+
+		if err != nil {
+			c.JSON(400, gin.H{"error": "Invalid offset value"})
+			return
+		}
+	}
+
+	// fetchig limit
+	if limit_string == "" {
+		limit = 10
+	} else {
+		limit, err = strconv.Atoi(limit_string)
+
+		if err != nil {
+			c.JSON(400, gin.H{"error": "Invalid limit value"})
+			return
+		}
+	}
+
+	data, err := h.service.ListVideosService(c.Request.Context(), offset, limit)
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(200, gin.H{"data": data})
 }

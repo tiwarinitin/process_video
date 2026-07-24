@@ -71,6 +71,38 @@ func (vmd *VideoMetadata) Insert(video_object VideoMetadata, input_ctx context.C
 	return newID, nil
 }
 
+func (vmd *VideoMetadata) ListVideos(input_ctx context.Context, offset, limit int) ([]*VideoMetadata, error) {
+	stmnt := `SELECT id, file_name, file_title, file_size, object_key, created_at, updated_at FROM video_metadata WHERE is_uploaded = True AND is_processed = True ORDER BY updated_at offset $1 limit $2;`
+	ctx, cancel := context.WithTimeout(input_ctx, dbTimeout)
+	defer cancel()
+
+	rows, err := db.QueryContext(
+		ctx,
+		stmnt,
+		offset,
+		limit,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var db_rows []*VideoMetadata
+
+	for rows.Next() {
+		var item VideoMetadata
+		err = rows.Scan(&item.ID, &item.FileName, &item.FileTitle, &item.FileSize, &item.ObjectKey, &item.CreatedAt, &item.UpdatedAt)
+
+		if err != nil {
+			return nil, err
+		}
+		db_rows = append(db_rows, &item)
+
+	}
+
+	return db_rows, err
+}
+
 func (vmd *VideoMetadata) PollNonEncodedVideo(input_ctx context.Context) (int64, string, int, error) {
 	ctx, cancel := context.WithTimeout(input_ctx, dbTimeout)
 	defer cancel()

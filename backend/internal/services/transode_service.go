@@ -21,6 +21,7 @@ func NewEncodeHandlerService(db *sql.DB) *EncodeHandlerService {
 	}
 }
 
+// delete files at addresses...
 func deleteFiles(files ...string) {
 	for _, file := range files {
 		err := os.Remove(file)
@@ -44,9 +45,6 @@ func (encodeHandler *EncodeHandlerService) DownloadEncodeAndUpload(ctx context.C
 
 	// Second: doing the transcoding the downloaded video file...
 	listOfFiles, err := ffmpeg_utility.FFmPeg.TranscodeVideo(ctx, filePath, defaultProcessFolder)
-	for _, file := range listOfFiles {
-		log.Println(file, "these are the files...")
-	}
 	defer deleteFiles(listOfFiles...)
 
 	if err != nil {

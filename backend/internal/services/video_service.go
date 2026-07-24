@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"io"
+	"time"
 
 	"upload_s3.com/internal/data"
 	"upload_s3.com/internal/utils"
@@ -14,6 +15,16 @@ type FileStreamOutput struct {
 	Body          io.ReadCloser
 	ContentLength int64
 	ContentType   string
+}
+
+type FileListObject struct {
+	ID        int64     `json:"id"`
+	FileName  string    `json:"file_name"`
+	FileTitle string    `json:"file_title"`
+	FileSize  int64     `json:"file_size"`
+	ObjectKey string    `json:"object_key"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type UploadService struct {
@@ -79,21 +90,28 @@ func (us *UploadService) GetInBucketVideoFiles(objectKey string, ctx context.Con
 }
 
 func (us *UploadService) MarkVideoAsUploaded(video_id string, ctx context.Context) error {
-	// s3_utility.AwsBucketClient.DownloadFile(ctx, "video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4", "/home/vishal/Desktop/video1_5e0a39a6-52c4-4058-8e88-518ca309218b.mp4")
-	// s3_utility.AwsBucketClient.DownloadFileWithMultiPart(ctx, "my_first_download.mp4", "/home/vishal/Desktop")
-	// t1 := time.Now()
-	// err := s3_utility.AwsBucketClient.UploadFile(ctx, "/home/vishal/Desktop/4k_Thetestdata.mp4", "my_first_download.mp4")
-	// if err != nil {
-	// 	log.Println("Succesfully uploaded file...")
-	// }
-	// encode_handler := NewEncodeHandlerService()
-	// err := encode_handler.DownloadEncodeAndUpload(ctx, "my_first_download.mp4", "/home/vishal/Desktop")
-	// t2 := time.Now()
-	// if err != nil {
-	// 	fmt.Println(err)
-	// }
-	// fmt.Println(t2.Sub(t1))
-
-	// log.Println(err)
 	return data.MarkVideoAsUploaded(video_id, ctx)
+}
+
+func (us *UploadService) ListVideosService(ctx context.Context, offset, limit int) ([]*FileListObject, error) {
+	rows, err := us.Models.VideoMetadata.ListVideos(ctx, offset, limit)
+
+	if err != nil {
+		return nil, err
+	}
+	arr := make([]*FileListObject, len(rows))
+
+	for i, row := range rows {
+		arr[i] = &FileListObject{
+			ID:        row.ID,
+			FileName:  row.FileName,
+			FileTitle: row.FileTitle,
+			FileSize:  row.FileSize,
+			ObjectKey: row.ObjectKey,
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+		}
+	}
+
+	return arr, nil
 }
